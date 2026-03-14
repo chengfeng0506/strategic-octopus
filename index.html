@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>战略章鱼 - 目标拆解系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .header {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .header h1 {
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .octopus-icon { font-size: 32px; }
+        .subtitle { font-size: 12px; opacity: 0.9; margin-top: 5px; }
+        .container { padding: 20px; max-width: 800px; margin: 0 auto; }
+        .card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            background: rgba(255,255,255,0.15);
+        }
+        .card.strategy { border-left: 4px solid #ff6b6b; }
+        .card.department { border-left: 4px solid #4ecdc4; margin-left: 20px; }
+        .card.personal { border-left: 4px solid #95e1d3; margin-left: 40px; }
+        .card-title { font-size: 16px; font-weight: bold; margin-bottom: 8px; }
+        .card-desc { font-size: 13px; opacity: 0.8; margin-bottom: 12px; }
+        .card-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+        .progress-bar { width: 100px; height: 6px; background: rgba(255,255,255,0.2); border-radius: 3px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); border-radius: 3px; }
+        .status { padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+        .status.pending { background: #ffd93d; color: #333; }
+        .status.progress { background: #6bcb77; color: #333; }
+        .status.done { background: #4d96ff; color: #fff; }
+        .tab-bar { display: flex; background: rgba(255,255,255,0.1); border-radius: 12px; padding: 4px; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 10px; text-align: center; border-radius: 10px; cursor: pointer; font-size: 14px; }
+        .tab.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .empty-state { text-align: center; padding: 60px; opacity: 0.7; }
+        .empty-state .icon { font-size: 64px; margin-bottom: 20px; }
+        .add-btn { position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; color: white; font-size: 30px; cursor: pointer; box-shadow: 0 4px 20px rgba(102, 126, 234, 0.5); }
+        .dept-filter { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 16px; }
+        .dept-tag { padding: 6px 14px; border-radius: 20px; background: rgba(255,255,255,0.1); white-space: nowrap; cursor: pointer; font-size: 13px; }
+        .dept-tag.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <h1><span class="octopus-icon">🐙</span> 战略章鱼</h1>
+            <div class="subtitle">让每个人都知道自己的任务</div>
+        </div>
+        <div class="container">
+            <div class="tab-bar">
+                <div class="tab" :class="{active: activeTab === 'all'}" @click="activeTab = 'all'">全部</div>
+                <div class="tab" :class="{active: activeTab === 'strategy'}" @click="activeTab = 'strategy'">战略目标</div>
+                <div class="tab" :class="{active: activeTab === 'department'}" @click="activeTab = 'department'">部门目标</div>
+                <div class="tab" :class="{active: activeTab === 'personal'}" @click="activeTab = 'personal'">个人任务</div>
+            </div>
+            <div class="dept-filter" v-if="activeTab === 'department' || activeTab === 'all'">
+                <div class="dept-tag" :class="{active: !deptFilter}" @click="deptFilter = ''">全部</div>
+                <div class="dept-tag" :class="{active: deptFilter === '营销部'}" @click="deptFilter = '营销部'">营销部</div>
+                <div class="dept-tag" :class="{active: deptFilter === '产研部'}" @click="deptFilter = '产研部'">产研部</div>
+                <div class="dept-tag" :class="{active: deptFilter === '业财部'}" @click="deptFilter = '业财部'">业财部</div>
+                <div class="dept-tag" :class="{active: deptFilter === '总裁办'}" @click="deptFilter = '总裁办'">总裁办</div>
+            </div>
+            <div v-if="items.length === 0" class="empty-state">
+                <div class="icon">📋</div>
+                <p>暂无目标，点击 + 添加第一个目标</p>
+            </div>
+            <div v-else>
+                <div v-for="item in filteredItems" :key="item.id" class="card" :class="getCardClass(item)">
+                    <div class="card-title">{{ item.name }}</div>
+                    <div class="card-desc">{{ item.desc || '暂无描述' }}</div>
+                    <div class="card-meta">
+                        <span class="status" :class="getStatusClass(item.status)">{{ item.status || '待开始' }}</span>
+                        <div class="progress-bar"><div class="progress-fill" :style="{width: (item.progress || 0) + '%'}"></div></div>
+                        <span>{{ item.progress || 0 }}%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <button class="add-btn">+</button>
+    </div>
+    <script>
+        const { createApp, ref, computed } = Vue;
+        createApp({
+            setup() {
+                const items = ref([]);
+                const activeTab = ref('all');
+                const deptFilter = ref('');
+                const filteredItems = computed(() => {
+                    let result = items.value;
+                    if (activeTab.value === 'strategy') result = result.filter(i => i.type === '公司战略');
+                    if (activeTab.value === 'department') result = result.filter(i => i.type === '部门目标');
+                    if (activeTab.value === 'personal') result = result.filter(i => i.type === '个人任务');
+                    if (deptFilter.value) result = result.filter(i => i.dept === deptFilter.value);
+                    return result;
+                });
+                const getCardClass = (item) => {
+                    if (item.type === '公司战略') return 'strategy';
+                    if (item.type === '部门目标') return 'department';
+                    return 'personal';
+                };
+                const getStatusClass = (status) => {
+                    if (status === '进行中') return 'progress';
+                    if (status === '已完成') return 'done';
+                    return 'pending';
+                };
+                return { items, activeTab, deptFilter, filteredItems, getCardClass, getStatusClass };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
